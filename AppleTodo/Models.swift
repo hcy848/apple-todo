@@ -19,6 +19,21 @@ struct TodoItem: Codable, Identifiable {
     var deleted: Bool = false
 
     init() {}
+    init(title: String = "", note: String = "", mode: String = "pomodoro",
+         minutes: Int = 25, goalMinutes: Int = 0, repeatRule: String = "none",
+         colorIndex: Int = 0, sortOrder: Int = 0, completed: Bool = false,
+         createdAt: Double = 0) {
+        self.title = title
+        self.note = note
+        self.mode = mode
+        self.minutes = minutes
+        self.goalMinutes = goalMinutes
+        self.repeatRule = repeatRule
+        self.colorIndex = colorIndex
+        self.sortOrder = sortOrder
+        self.completed = completed
+        self.createdAt = createdAt
+    }
 }
 
 struct FocusSession: Codable, Identifiable {
@@ -99,6 +114,15 @@ struct AppSnapshot: Codable {
     var savedAt: Double = 0
 
     init() {}
+    init(todos: [TodoItem], sessions: [FocusSession], habits: [HabitItem],
+         rooms: [StudyRoom], settings: AppSettings, savedAt: Double) {
+        self.todos = todos
+        self.sessions = sessions
+        self.habits = habits
+        self.rooms = rooms
+        self.settings = settings
+        self.savedAt = savedAt
+    }
 }
 
 // MARK: - 主题配色（番茄ToDo 风格：番茄橙红主色 + 简洁浅底）
@@ -219,7 +243,7 @@ final class Store: ObservableObject {
     }
 
     private func mergeList<T: Codable & Identifiable>(local: [T], remote: [T]) -> [T]
-        where T: LWWRecord {
+        where T: LWWRecord, T.ID == String {
         var map: [String: T] = [:]
         for x in local { map[x.id] = x }
         for x in remote {
