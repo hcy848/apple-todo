@@ -1,0 +1,78 @@
+name: Build AppleTodo unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26 (required for .glassEffect)
+        run: |
+          echo "=== 可用 Xcode ==="
+          ls -d /Applications/Xcode*.app 2>/dev/null
+          BEST=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$BEST" ]; then BEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1); fi
+          echo "选用: $BEST"
+          if [ -n "$BEST" ]; then sudo xcode-select -s "$BEST/Contents/Developer"; fi
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build unsigned (iPhone + iPad)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AppleTodo.xcodeproj \
+            -scheme AppleTodo \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+
+      - name: Package unsigned IPA
+        if: success()
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/AppleTodo.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string AppleTodo" "$APP/Info.plist" 2>/dev/null || true
+          EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist" 2>/dev/null || true)
+          echo "CFBundleExecutable=$EXEC"
+          test -n "$EXEC"
+          echo "=== Info.plist 关键字段 ==="
+          /usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+          mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && /usr/bin/zip -qry ../AppleTodo-unsigned.ipa Payload)
+
+      - name: Upload log always
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppleTodo-build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppleTodo-unsigned-ipa
+          path: AppleTodo-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
