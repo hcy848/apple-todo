@@ -34,6 +34,17 @@ struct FocusSession: Codable, Identifiable {
     var deleted: Bool = false
 
     init() {}
+    init(todoId: String = "", todoTitle: String = "", mode: String = "pomodoro",
+         seconds: Int = 0, abandoned: Bool = false, dateKey: String = "",
+         startedAt: Double = 0) {
+        self.todoId = todoId
+        self.todoTitle = todoTitle
+        self.mode = mode
+        self.seconds = seconds
+        self.abandoned = abandoned
+        self.dateKey = dateKey
+        self.startedAt = startedAt
+    }
 }
 
 struct HabitItem: Codable, Identifiable {

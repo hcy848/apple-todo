@@ -65,10 +65,10 @@ final class SyncService {
                     self.busy = false
                     completion(.success("同步成功"))
                 }
-            } catch let err as SyncError {
+            } catch SyncError.message(let msg) {
                 DispatchQueue.main.async {
                     self.busy = false
-                    completion(.failure(err.message))
+                    completion(.failure(msg))
                 }
             } catch {
                 DispatchQueue.main.async {
